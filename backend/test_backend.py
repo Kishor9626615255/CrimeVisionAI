@@ -1,6 +1,9 @@
 import sys
 import os
 
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+
 # Add backend to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,7 +46,9 @@ def run_tests():
 
         print(f"\n[OK] Forensic Explainability Breakdown:")
         for factor in prediction["explainability"]:
-            print(f"    * [{factor['impact']}] {factor['title']}: {factor['description']}")
+            title = factor['title'].replace('\u20b9', 'Rs.')
+            desc = factor['description'].replace('\u20b9', 'Rs.')
+            print(f"    * [{factor['impact']}] {title}: {desc}")
 
         assert len(prediction["predicted_zones"]) == 5, f"Expected 5 predicted zones, got {len(prediction['predicted_zones'])}"
         assert len(prediction["explainability"]) >= 3, "Expected at least 3 explainability factors"

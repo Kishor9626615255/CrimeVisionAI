@@ -71,5 +71,9 @@ class PredictionRecord(Base):
     risk_level = Column(String(20), nullable=False)
     explainability_json = Column(Text, nullable=False) # JSON string of top contributing factors
     predicted_zones_json = Column(Text, nullable=False) # JSON string of top-5 zones
+    summary_text = Column(Text, nullable=True)
+    time_decay_factor = Column(Float, default=0.85)
+    mule_repeat_flag = Column(Boolean, default=False)
 
     complaint = relationship("Complaint", back_populates="predictions")
+

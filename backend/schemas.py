@@ -33,6 +33,13 @@ class ComplaintResponse(ComplaintBase):
     class Config:
         from_attributes = True
 
+class ComplaintPaginatedResponse(BaseModel):
+    items: List[ComplaintResponse]
+    total: int
+    page: int
+    limit: int
+    total_pages: int
+
 # --- Prediction Schemas ---
 class PredictedZone(BaseModel):
     rank: int
@@ -40,7 +47,8 @@ class PredictedZone(BaseModel):
     lat: float
     lng: float
     confidence_score: float # 0 to 100
-    estimated_window: str # e.g. "Within 1 - 2.5 hours (17:00 - 18:30)"
+    dist_km: float # Distance in km from victim origin
+    estimated_window: str # e.g. "Estimated: 17:00 - 18:30 IST (1.0h - 2.5h window)"
     radius_meters: int
     nearest_atms: List[str]
     police_jurisdiction: str

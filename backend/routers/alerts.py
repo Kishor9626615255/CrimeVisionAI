@@ -9,6 +9,17 @@ from schemas import AlertResponse, AlertActionRequest
 
 router = APIRouter(prefix="/api/alerts", tags=["Alerts"])
 
+@router.get("/count")
+def get_alerts_count(
+    db: Session = Depends(get_db),
+    status: Optional[str] = "UNREAD"
+):
+    query = db.query(Alert)
+    if status and status != "ALL":
+        query = query.filter(Alert.status == status)
+    count = query.count()
+    return {"status": status, "count": count}
+
 @router.get("", response_model=List[AlertResponse])
 def get_alerts(
     db: Session = Depends(get_db),

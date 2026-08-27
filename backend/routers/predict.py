@@ -27,7 +27,10 @@ def run_prediction(complaint_id: str, db: Session = Depends(get_db)):
             risk_score=result["overall_risk_score"],
             risk_level=result["overall_risk_level"],
             explainability_json=json.dumps(result["explainability"]),
-            predicted_zones_json=json.dumps(result["predicted_zones"])
+            predicted_zones_json=json.dumps(result["predicted_zones"]),
+            summary_text=result["summary_text"],
+            time_decay_factor=result["time_decay_factor"],
+            mule_repeat_flag=result["mule_repeat_flag"]
         )
         db.add(pred_record)
     else:
@@ -36,6 +39,9 @@ def run_prediction(complaint_id: str, db: Session = Depends(get_db)):
         pred_record.risk_level = result["overall_risk_level"]
         pred_record.explainability_json = json.dumps(result["explainability"])
         pred_record.predicted_zones_json = json.dumps(result["predicted_zones"])
+        pred_record.summary_text = result["summary_text"]
+        pred_record.time_decay_factor = result["time_decay_factor"]
+        pred_record.mule_repeat_flag = result["mule_repeat_flag"]
 
     # Update Complaint's computed score and level
     complaint.risk_score = result["overall_risk_score"]
@@ -63,19 +69,23 @@ def get_prediction(complaint_id: str, db: Session = Depends(get_db)):
     pred_record = db.query(PredictionRecord).filter(PredictionRecord.complaint_id == complaint_id).first()
     if pred_record:
         try:
-            return {
-                "complaint_id": complaint_id,
-                "prediction_timestamp": pred_record.prediction_timestamp,
-                "overall_risk_score": pred_record.risk_score,
-                "overall_risk_level": pred_record.risk_level,
-                "predicted_zones": json.loads(pred_record.predicted_zones_json),
-                "explainability": json.loads(pred_record.explainability_json),
-                "summary_text": f"Forensic ML prediction for Case {complaint_id}: {pred_record.risk_level} risk level.",
-                "time_decay_factor": 0.85,
-                "mule_repeat_flag": False
-            }
+            zones = json.loads(pred_record.predicted_zones_json)
+            # Check if cached zones have valid dist_km and distinct scores
+            if zones and all("dist_km" in z for z in zones) and len(set(z.get("confidence_score") for z in zones)) > 1:
+                return {
+                    "complaint_id": complaint_id,
+                    "prediction_timestamp": pred_record.prediction_timestamp,
+                    "overall_risk_score": pred_record.risk_score,
+                    "overall_risk_level": pred_record.risk_level,
+                    "predicted_zones": zones,
+                    "explainability": json.loads(pred_record.explainability_json),
+                    "summary_text": pred_record.summary_text or f"Forensic ML prediction for Case {complaint_id}: {pred_record.risk_level} risk level.",
+                    "time_decay_factor": pred_record.time_decay_factor if pred_record.time_decay_factor is not None else 0.85,
+                    "mule_repeat_flag": pred_record.mule_repeat_flag if pred_record.mule_repeat_flag is not None else False
+                }
         except Exception:
-            pass # Fall through to live compute
+            pass # Fall through to live re-compute
 
-    # Fallback to computing on demand
+    # Re-compute and update cache with fresh ML prediction
     return run_prediction(complaint_id, db)
+

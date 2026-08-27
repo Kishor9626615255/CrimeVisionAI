@@ -15,8 +15,11 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
     total_complaints = db.query(Complaint).count()
     high_risk_cases = db.query(Complaint).filter(Complaint.risk_level == "HIGH").count()
     
-    # Active high-density withdrawal hotspots
-    potential_hotspots = len(CHENNAI_HOTSPOT_HUBS)
+    # Active high-density withdrawal hotspots from DB
+    distinct_zones = db.query(func.count(func.distinct(Complaint.actual_withdrawal_location_name))).filter(
+        Complaint.actual_withdrawal_location_name.isnot(None)
+    ).scalar()
+    potential_hotspots = distinct_zones if distinct_zones and distinct_zones > 0 else len(CHENNAI_HOTSPOT_HUBS)
     
     # Active/Unread alerts
     active_alerts = db.query(Alert).filter(Alert.status.in_(["UNREAD", "INVESTIGATING"])).count()
@@ -24,10 +27,10 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
     # Total sum
     total_amt = db.query(func.sum(Complaint.amount)).scalar() or 0.0
     
-    # Simulated freeze requests
+    # Simulated freeze requests (exact count without artificial lower bound)
     simulated_freezes = db.query(MuleAccount).filter(MuleAccount.is_frozen_simulated == True).count()
-    if simulated_freezes == 0:
-        simulated_freezes = db.query(Complaint).filter(Complaint.status.in_(["ADVISORY_ISSUED", "PATROL_DISPATCHED"])).count()
+    advisory_cases = db.query(Complaint).filter(Complaint.status.in_(["ADVISORY_ISSUED", "PATROL_DISPATCHED"])).count()
+    total_simulated = max(simulated_freezes, advisory_cases)
 
     return {
         "total_complaints": total_complaints,
@@ -35,9 +38,10 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
         "potential_hotspots": potential_hotspots,
         "active_alerts": active_alerts,
         "total_amount_defrauded": round(total_amt, 2),
-        "simulated_freeze_requests": max(12, simulated_freezes),
+        "simulated_freeze_requests": total_simulated,
         "avg_response_time_min": 14.8
     }
+
 
 @router.get("/trends", response_model=List[TrendPoint])
 def get_trends(db: Session = Depends(get_db)):

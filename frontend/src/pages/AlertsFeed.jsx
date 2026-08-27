@@ -17,7 +17,7 @@ import { api } from '../services/api';
 
 const STATUS_FILTERS = ['ALL', 'UNREAD', 'INVESTIGATING', 'ADVISORY_SENT', 'RESOLVED'];
 
-export default function AlertsFeed({ onNavigate, onSelectCaseForPrediction, onSelectCaseForDetails }) {
+export default function AlertsFeed({ onNavigate, onSelectCaseForPrediction, onSelectCaseForDetails, onRefreshAlertsCount }) {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -53,12 +53,14 @@ export default function AlertsFeed({ onNavigate, onSelectCaseForPrediction, onSe
       setAlerts((prev) =>
         prev.map((a) => (a.id === alertId ? { ...a, status: res.new_status } : a))
       );
+      if (onRefreshAlertsCount) onRefreshAlertsCount();
       setTimeout(() => setActionSuccess(null), 5000);
     } catch (err) {
       console.error('Action failed:', err);
       alert('Action execution failed: ' + err.message);
     }
   };
+
 
   const getTimeElapsed = (timestamp) => {
     if (!timestamp) return 'Recent';

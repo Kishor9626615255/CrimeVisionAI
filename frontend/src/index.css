@@ -42,6 +42,11 @@
   font-family: inherit;
 }
 
+/* OpenStreetMap Dark CSS Filter (Zero Key Watermark-Free) */
+.dark-osm-tile {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%) !important;
+}
+
 .leaflet-popup-content-wrapper {
   background: #111827 !important;
   color: #F3F4F6 !important;

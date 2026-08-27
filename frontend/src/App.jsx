@@ -139,6 +139,7 @@ export default function App() {
               onNavigate={(tab) => setActiveTab(tab)}
               onSelectCaseForPrediction={handleNavigateToPrediction}
               onSelectCaseForDetails={handleNavigateToCaseDetails}
+              onRefreshAlertsCount={refreshAlertsCount}
             />
           )}
         </main>

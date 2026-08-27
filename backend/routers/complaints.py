@@ -1,23 +1,24 @@
 import datetime
 import random
+import math
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, or_
 from database import get_db
 from models import Complaint, Alert, MuleAccount
-from schemas import ComplaintCreate, ComplaintResponse
+from schemas import ComplaintCreate, ComplaintResponse, ComplaintPaginatedResponse
 
 router = APIRouter(prefix="/api/complaints", tags=["Complaints"])
 
-@router.get("", response_model=List[ComplaintResponse])
+@router.get("", response_model=ComplaintPaginatedResponse)
 def get_complaints(
     db: Session = Depends(get_db),
     status: Optional[str] = None,
     risk_level: Optional[str] = None,
     fraud_type: Optional[str] = None,
     search: Optional[str] = None,
-    limit: int = Query(50, le=500),
+    limit: int = Query(100, le=500),
     offset: int = 0
 ):
     query = db.query(Complaint)
@@ -38,8 +39,19 @@ def get_complaints(
                 Complaint.fraud_type.ilike(search_fmt)
             )
         )
+    total = query.count()
     complaints = query.order_by(desc(Complaint.complaint_time)).offset(offset).limit(limit).all()
-    return complaints
+    page = (offset // limit) + 1 if limit > 0 else 1
+    total_pages = math.ceil(total / limit) if limit > 0 and total > 0 else 1
+
+    return {
+        "items": complaints,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": total_pages
+    }
+
 
 @router.post("", response_model=ComplaintResponse)
 def create_complaint(complaint_in: ComplaintCreate, db: Session = Depends(get_db)):
@@ -126,6 +138,18 @@ def update_complaint_status(complaint_id: str, status: str, db: Session = Depend
     if not complaint:
         raise HTTPException(status_code=404, detail="Complaint not found")
     complaint.status = status
+
+    # Sync associated alert status so unread alerts count updates properly
+    alerts = db.query(Alert).filter(Alert.complaint_id == complaint_id).all()
+    for alert in alerts:
+        if status in ["ADVISORY_ISSUED", "PATROL_DISPATCHED"]:
+            alert.status = "ADVISORY_SENT"
+        elif status == "INVESTIGATING":
+            alert.status = "INVESTIGATING"
+        elif status == "RESOLVED":
+            alert.status = "RESOLVED"
+
     db.commit()
     db.refresh(complaint)
     return complaint
+

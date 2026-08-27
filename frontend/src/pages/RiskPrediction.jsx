@@ -44,7 +44,8 @@ export default function RiskPrediction({ preSelectedCaseId = null, onNavigate })
   useEffect(() => {
     const loadCases = async () => {
       try {
-        const list = await api.getComplaints({ limit: 40 });
+        const res = await api.getComplaints({ limit: 40 });
+        const list = Array.isArray(res) ? res : (res?.items || []);
         setComplaints(list);
         if (!selectedCaseId && list.length > 0) {
           setSelectedCaseId(list[0].id);
@@ -96,20 +97,35 @@ export default function RiskPrediction({ preSelectedCaseId = null, onNavigate })
     }
   };
 
-  const handleSimulatePatrolAlert = (zone) => {
+  const handleSimulatePatrolAlert = async (zone) => {
+    try {
+      if (currentCase) {
+        await api.updateComplaintStatus(currentCase.id, 'PATROL_DISPATCHED');
+        setCurrentCase(prev => ({ ...prev, status: 'PATROL_DISPATCHED' }));
+      }
+    } catch (err) {
+      console.error('Failed to update status:', err);
+    }
     setActionNotice({
       type: 'PATROL',
       message: `Simulated Patrol Advisory dispatched to ${zone.police_jurisdiction} for immediate surveillance of ${zone.zone_name} ATMs.`
     });
   };
 
-  const handleSimulateFreezeNotice = () => {
+  const handleSimulateFreezeNotice = async () => {
     if (!currentCase) return;
+    try {
+      await api.updateComplaintStatus(currentCase.id, 'ADVISORY_ISSUED');
+      setCurrentCase(prev => ({ ...prev, status: 'ADVISORY_ISSUED' }));
+    } catch (err) {
+      console.error('Failed to update status:', err);
+    }
     setActionNotice({
       type: 'FREEZE',
       message: `Simulated 1930 / NPCI Account Freeze Request transmitted for Mule Account ${currentCase.mule_account_id} (${currentCase.mule_bank_name}).`
     });
   };
+
 
   return (
     <div className="p-6 space-y-6 max-w-[1700px] mx-auto">
@@ -299,7 +315,7 @@ export default function RiskPrediction({ preSelectedCaseId = null, onNavigate })
                           </span>
                           <div>
                             <h4 className="text-xs font-bold text-white font-sans">{zone.zone_name}</h4>
-                            <p className="text-[10px] font-mono text-gray-400">Distance: {zone.dist_km} km from victim origin</p>
+                            <p className="text-[10px] font-mono text-gray-400">Distance: {zone.dist_km != null ? Number(zone.dist_km).toFixed(1) : (zone.distance_km != null ? Number(zone.distance_km).toFixed(1) : '0.0')} km from victim origin</p>
                           </div>
                         </div>
 

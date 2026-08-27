@@ -127,7 +127,7 @@ export default function Dashboard({ onNavigate, onSelectCase }) {
           subtext="Total FIR / NCRP cases ingested"
           icon={FileSpreadsheet}
           type="neutral"
-          badge="30D METRIC"
+          badge="TOTAL REPOSITORY"
         />
 
         {/* Card 2: High-Risk Cases (Critical Warning: Red) */}
@@ -328,7 +328,7 @@ export default function Dashboard({ onNavigate, onSelectCase }) {
 
               {/* Side Legend */}
               <div className="flex-1 pl-3 space-y-1.5 text-xs font-mono max-h-44 overflow-y-auto">
-                {breakdown.slice(0, 5).map((item, idx) => (
+                {breakdown.map((item, idx) => (
                   <div key={idx} className="flex items-center justify-between text-[11px]">
                     <div className="flex items-center space-x-2 truncate">
                       <span 
@@ -345,6 +345,7 @@ export default function Dashboard({ onNavigate, onSelectCase }) {
           </div>
         </div>
       </div>
+
 
       {/* 3. RECENT ACTIVITY FEED */}
       <div className="p-4 rounded-xl bg-[#111827]/90 border border-gray-800 space-y-3">

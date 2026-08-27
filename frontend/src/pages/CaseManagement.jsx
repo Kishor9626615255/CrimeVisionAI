@@ -6,6 +6,7 @@ import {
   PlusCircle, 
   Cpu, 
   ChevronRight, 
+  ChevronLeft,
   X, 
   MapPin, 
   Building, 
@@ -36,6 +37,12 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const pageSize = 100;
+
   // Filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -47,18 +54,29 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [cachedPrediction, setCachedPrediction] = useState(null);
 
-  const fetchCases = async () => {
+  const fetchCases = async (page = currentPage) => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getComplaints({
+      const offset = (page - 1) * pageSize;
+      const res = await api.getComplaints({
         search: search || undefined,
         status: statusFilter,
         risk_level: riskFilter,
         fraud_type: fraudFilter,
-        limit: 100
+        limit: pageSize,
+        offset: offset
       });
-      setComplaints(data);
+      
+      if (Array.isArray(res)) {
+        setComplaints(res);
+        setTotalCount(res.length);
+        setTotalPages(1);
+      } else {
+        setComplaints(res.items || []);
+        setTotalCount(res.total || 0);
+        setTotalPages(res.total_pages || 1);
+      }
     } catch (err) {
       console.error('Failed to load complaints:', err);
       setError('Unable to load case records from database.');
@@ -68,13 +86,24 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
   };
 
   useEffect(() => {
-    fetchCases();
+    setCurrentPage(1);
+    fetchCases(1);
   }, [statusFilter, riskFilter, fraudFilter]);
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages || loading) return;
+    setCurrentPage(newPage);
+    fetchCases(newPage);
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchCases();
+    setCurrentPage(1);
+    fetchCases(1);
   };
+
+  const startIdx = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endIdx = Math.min(currentPage * pageSize, totalCount);
 
   const openCaseDetails = async (caseItem) => {
     setSelectedCase(caseItem);
@@ -145,8 +174,8 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
         <div>
           <h2 className="text-xl font-extrabold text-white tracking-wide flex items-center space-x-2">
             <span>CASE MANAGEMENT & REPOSITORY</span>
-            <span className="text-xs font-mono font-normal text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-2 py-0.5 rounded">
-              {complaints.length} CASES
+            <span className="text-xs font-mono font-normal text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-2.5 py-0.5 rounded">
+              Showing {totalCount > 0 ? `${startIdx}-${endIdx}` : '0'} of {totalCount}
             </span>
           </h2>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -335,7 +364,39 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls Bar */}
+        <div className="p-4 bg-[#0B0F19] border-t border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-gray-400">
+          <div>
+            Showing <span className="font-bold text-white">{startIdx}</span> to <span className="font-bold text-white">{endIdx}</span> of <span className="font-bold text-cyan-400">{totalCount}</span> cases
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage <= 1 || loading}
+              className="px-3 py-1.5 rounded-lg bg-gray-900 border border-gray-700 text-gray-300 hover:text-white hover:border-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center space-x-1"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </button>
+
+            <div className="px-3 py-1.5 rounded-lg bg-gray-950 border border-gray-800 text-gray-300 font-bold">
+              Page {currentPage} of {totalPages}
+            </div>
+
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage >= totalPages || loading}
+              className="px-3 py-1.5 rounded-lg bg-gray-900 border border-gray-700 text-gray-300 hover:text-white hover:border-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center space-x-1"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
+
 
       {/* CASE DETAILS SIDE DRAWER */}
       {selectedCase && (
@@ -374,6 +435,20 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
                 <span>Run Forecast</span>
               </button>
             </div>
+
+            {/* Active Forecast Summary (if available) */}
+            {cachedPrediction && cachedPrediction.predicted_zones && cachedPrediction.predicted_zones.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-blue-950/40 border border-cyan-500/40 space-y-2 font-mono">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-cyan-300">Active ML Forecast</span>
+                  <span className="text-amber-400 font-extrabold">{cachedPrediction.overall_risk_score} / 100 ({cachedPrediction.overall_risk_level})</span>
+                </div>
+                <div className="text-[11px] text-gray-300">
+                  <span className="text-gray-400">Primary Cash-Out Zone:</span> <strong className="text-red-400">{cachedPrediction.predicted_zones[0].zone_name}</strong> ({cachedPrediction.predicted_zones[0].confidence_score}% Confidence)
+                </div>
+              </div>
+            )}
+
 
             {/* Financial & Complaint Overview */}
             <div className="p-4 rounded-xl bg-gray-900/80 border border-gray-800 space-y-3">

@@ -29,10 +29,11 @@ export default function LeafletMap({
         attributionControl: false,
       });
 
-      // CartoDB Dark Matter free tiles (no API key required)
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd',
+      // OpenStreetMap free raster tiles with dark CSS filter (no API key required)
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        subdomains: 'abc',
         maxZoom: 19,
+        className: 'dark-osm-tile',
       }).addTo(map);
 
       // Add Zoom control at bottom right
@@ -40,7 +41,7 @@ export default function LeafletMap({
 
       // Attribution small at bottom left
       L.control.attribution({ position: 'bottomleft', prefix: false })
-        .addAttribution('© <a href="https://carto.com/" target="_blank" style="color:#64748b">CARTO</a> • <a href="https://www.openstreetmap.org/" target="_blank" style="color:#64748b">OSM</a>')
+        .addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#64748b">OpenStreetMap</a> contributors')
         .addTo(map);
 
       layerGroupRef.current = L.layerGroup().addTo(map);
@@ -299,7 +300,7 @@ export default function LeafletMap({
       {/* Map Overlay Badge */}
       <div className="absolute top-3 left-3 z-20 pointer-events-none bg-[#090D16]/90 backdrop-blur-md border border-gray-800/90 rounded-lg px-3 py-1.5 text-[11px] font-mono text-gray-300 flex items-center space-x-2 shadow-lg">
         <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-        <span className="font-semibold text-white">CartoDB Dark Matter</span>
+        <span className="font-semibold text-white">OpenStreetMap Dark</span>
         <span className="text-gray-600">•</span>
         <span className="text-cyan-400 uppercase tracking-wider">{mapMode} MODE</span>
       </div>
