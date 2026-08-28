@@ -14,6 +14,7 @@ import {
   Info
 } from 'lucide-react';
 import { api } from '../services/api';
+import { formatISTDateTime, getTimeElapsed } from '../utils/dateUtils';
 
 const STATUS_FILTERS = ['ALL', 'UNREAD', 'INVESTIGATING', 'ADVISORY_SENT', 'RESOLVED'];
 
@@ -59,18 +60,6 @@ export default function AlertsFeed({ onNavigate, onSelectCaseForPrediction, onSe
       console.error('Action failed:', err);
       alert('Action execution failed: ' + err.message);
     }
-  };
-
-
-  const getTimeElapsed = (timestamp) => {
-    if (!timestamp) return 'Recent';
-    const diffMs = new Date() - new Date(timestamp);
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins} min ago`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours} hr ago`;
-    return `${Math.floor(diffHours / 24)} days ago`;
   };
 
   return (
@@ -181,8 +170,10 @@ export default function AlertsFeed({ onNavigate, onSelectCaseForPrediction, onSe
                   </div>
 
                   <div className="flex items-center space-x-2 text-xs font-mono text-gray-400">
-                    <Clock className="w-3.5 h-3.5 text-gray-500" />
-                    <span>{getTimeElapsed(alertItem.timestamp)}</span>
+                    <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="text-gray-300">{formatISTDateTime(alertItem.timestamp)}</span>
+                    <span className="text-gray-600">•</span>
+                    <span className="text-cyan-400 font-semibold">{getTimeElapsed(alertItem.timestamp)}</span>
                     <span className="px-2 py-0.5 rounded bg-gray-900 border border-gray-800 text-[10px] text-gray-300">
                       {alertItem.status}
                     </span>

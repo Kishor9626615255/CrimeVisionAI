@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { X, Plus, Sparkles, MapPin, Building, DollarSign, User, Phone, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Plus, Sparkles, MapPin, Building, DollarSign, User, Phone, CheckCircle2, Clock, Radio, RotateCcw } from 'lucide-react';
+import { getISTInputString } from '../utils/dateUtils';
 
 const CHENNAI_LOCALITIES = [
   { name: 'Mylapore (Luz Church Rd)', lat: 13.0368, lng: 80.2676 },
@@ -96,8 +97,23 @@ export default function AddComplaintModal({ isOpen, onClose, onCreated }) {
     fraud_type: FRAUD_TYPES[0],
   });
 
+  const [isLiveTime, setIsLiveTime] = useState(true);
+  const [incidentTime, setIncidentTime] = useState(() => getISTInputString(new Date()));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  // Live-updating clock when modal is open and in live mode
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (isLiveTime) {
+      setIncidentTime(getISTInputString(new Date()));
+      const interval = setInterval(() => {
+        setIncidentTime(getISTInputString(new Date()));
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [isOpen, isLiveTime]);
 
   if (!isOpen) return null;
 
@@ -118,7 +134,19 @@ export default function AddComplaintModal({ isOpen, onClose, onCreated }) {
     setFormData({
       ...preset.data,
     });
+    setIsLiveTime(true);
+    setIncidentTime(getISTInputString(new Date()));
     setError(null);
+  };
+
+  const handleTimeChange = (e) => {
+    setIsLiveTime(false);
+    setIncidentTime(e.target.value);
+  };
+
+  const handleResetToLiveTime = () => {
+    setIsLiveTime(true);
+    setIncidentTime(getISTInputString(new Date()));
   };
 
   const handleSubmit = async (e) => {
@@ -134,7 +162,14 @@ export default function AddComplaintModal({ isOpen, onClose, onCreated }) {
         throw new Error('Mule Account ID is required.');
       }
 
-      await onCreated(formData);
+      // If in live mode, leave complaint_time null/omitted so backend sets exact server-side timestamp
+      // If manual mode, send formatted ISO string with IST timezone
+      const payload = {
+        ...formData,
+        complaint_time: isLiveTime ? null : new Date(incidentTime).toISOString(),
+      };
+
+      await onCreated(payload);
       onClose();
     } catch (err) {
       setError(err.message || 'Failed to ingest complaint record.');
@@ -197,6 +232,52 @@ export default function AddComplaintModal({ isOpen, onClose, onCreated }) {
               {error}
             </div>
           )}
+
+          {/* Incident / Ingestion Date & Time (Live IST Sync) */}
+          <div className="p-3 rounded-xl bg-[#0E1526] border border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center space-x-2">
+              <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs font-mono font-bold text-gray-200">Incident / FIR Ingestion Timestamp</span>
+                  {isLiveTime ? (
+                    <span className="flex items-center space-x-1 text-[10px] font-mono font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 px-1.5 py-0.5 rounded">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                      <span>LIVE IST</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono font-bold bg-amber-950/80 text-amber-300 border border-amber-700/60 px-1.5 py-0.5 rounded">
+                      MANUAL OVERRIDE
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] text-gray-400 font-mono">
+                  {isLiveTime ? 'Auto-synchronized to real-world server time upon submission' : 'Using customized past incident timestamp'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <input
+                type="datetime-local"
+                step="1"
+                value={incidentTime}
+                onChange={handleTimeChange}
+                className="px-2.5 py-1.5 bg-gray-950 border border-gray-700 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
+              />
+              {!isLiveTime && (
+                <button
+                  type="button"
+                  onClick={handleResetToLiveTime}
+                  className="px-2 py-1.5 rounded-lg bg-blue-950/70 hover:bg-blue-900 border border-blue-600/50 text-cyan-300 text-xs font-mono flex items-center space-x-1"
+                  title="Re-synchronize to live real-world time"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Sync Live</span>
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Complainant Name */}

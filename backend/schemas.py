@@ -1,6 +1,13 @@
 import datetime
 from typing import List, Optional, Any, Dict
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
+
+def to_utc_iso(dt: Optional[datetime.datetime]) -> Optional[str]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=datetime.timezone.utc).isoformat()
+    return dt.astimezone(datetime.timezone.utc).isoformat()
 
 # --- Complaint Schemas ---
 class ComplaintBase(BaseModel):
@@ -32,6 +39,10 @@ class ComplaintResponse(ComplaintBase):
 
     class Config:
         from_attributes = True
+
+    @field_serializer('complaint_time', 'actual_withdrawal_time')
+    def serialize_dt(self, dt: Optional[datetime.datetime], _info):
+        return to_utc_iso(dt)
 
 class ComplaintPaginatedResponse(BaseModel):
     items: List[ComplaintResponse]
@@ -71,6 +82,10 @@ class PredictionResponse(BaseModel):
     time_decay_factor: float
     mule_repeat_flag: bool
 
+    @field_serializer('prediction_timestamp')
+    def serialize_dt(self, dt: Optional[datetime.datetime], _info):
+        return to_utc_iso(dt)
+
 # --- Alert Schemas ---
 class AlertResponse(BaseModel):
     id: int
@@ -86,6 +101,10 @@ class AlertResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+    @field_serializer('timestamp')
+    def serialize_dt(self, dt: Optional[datetime.datetime], _info):
+        return to_utc_iso(dt)
 
 class AlertActionRequest(BaseModel):
     action: str # e.g. "SIMULATE_FREEZE_REQUEST", "DISPATCH_PATROL", "MARK_INVESTIGATING", "RESOLVE"
@@ -103,6 +122,10 @@ class HotspotPoint(BaseModel):
     total_amount: float
     top_fraud_type: str
     last_activity: datetime.datetime
+
+    @field_serializer('last_activity')
+    def serialize_dt(self, dt: Optional[datetime.datetime], _info):
+        return to_utc_iso(dt)
 
 # --- Dashboard Schemas ---
 class DashboardSummary(BaseModel):

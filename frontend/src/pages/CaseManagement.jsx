@@ -18,6 +18,7 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { api } from '../services/api';
+import { formatISTDateTime, formatISTTime } from '../utils/dateUtils';
 
 const STATUS_OPTIONS = ['ALL', 'NEW', 'INVESTIGATING', 'PATROL_DISPATCHED', 'ADVISORY_ISSUED', 'RESOLVED'];
 const RISK_OPTIONS = ['ALL', 'HIGH', 'MEDIUM', 'LOW'];
@@ -291,12 +292,7 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
                 </tr>
               ) : (
                 complaints.map((c) => {
-                  const dateStr = c.complaint_time ? new Date(c.complaint_time).toLocaleString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  }) : 'N/A';
+                  const dateStr = formatISTDateTime(c.complaint_time);
 
                   return (
                     <tr
@@ -465,9 +461,9 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
                   </span>
                 </div>
                 <div className="p-2.5 rounded bg-gray-950 border border-gray-800">
-                  <span className="text-gray-500 text-[10px] block">COMPLAINT TIME (UTC/IST)</span>
+                  <span className="text-gray-500 text-[10px] block">COMPLAINT TIME (IST)</span>
                   <span className="text-gray-200 font-bold">
-                    {selectedCase.complaint_time ? new Date(selectedCase.complaint_time).toLocaleDateString('en-IN', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                    {formatISTDateTime(selectedCase.complaint_time, { month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
               </div>
@@ -537,7 +533,7 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-400">Withdrawal Time:</span>
-                    <span className="text-gray-200">{selectedCase.actual_withdrawal_time ? new Date(selectedCase.actual_withdrawal_time).toLocaleTimeString('en-IN') : 'N/A'}</span>
+                    <span className="text-gray-200">{formatISTTime(selectedCase.actual_withdrawal_time)}</span>
                   </div>
                 </div>
               </div>

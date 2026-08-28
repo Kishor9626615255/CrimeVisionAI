@@ -27,6 +27,7 @@ import {
 import StatCard from '../components/StatCard';
 import LeafletMap from '../components/LeafletMap';
 import { api } from '../services/api';
+import { formatISTDateTime, getTimeElapsed } from '../utils/dateUtils';
 
 const DONUT_COLORS = ['#EF4444', '#F59E0B', '#06B6D4', '#6366F1', '#10B981', '#EC4899', '#8B5CF6'];
 
@@ -395,7 +396,11 @@ export default function Dashboard({ onNavigate, onSelectCase }) {
 
                 <div className="flex items-center justify-between text-[10px] font-mono text-gray-500 pt-1 border-t border-gray-800">
                   <span className="text-amber-400 font-bold">₹{Number(act.amount || 0).toLocaleString()}</span>
-                  <span>{act.status}</span>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="text-cyan-400">{formatISTDateTime(act.timestamp)}</span>
+                    <span>•</span>
+                    <span className="text-gray-400">{getTimeElapsed(act.timestamp)}</span>
+                  </div>
                 </div>
               </div>
             );

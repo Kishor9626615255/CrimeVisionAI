@@ -64,7 +64,7 @@ def get_hotspots(
             "risk_level": r.risk_level,
             "location_name": r.actual_withdrawal_location_name or "Chennai Cyber Corridor",
             "atm_name": r.actual_withdrawal_atm or "Bank ATM",
-            "complaint_time": r.complaint_time.isoformat() if r.complaint_time else None
+            "complaint_time": (r.complaint_time.replace(tzinfo=datetime.timezone.utc).isoformat() if r.complaint_time and r.complaint_time.tzinfo is None else (r.complaint_time.astimezone(datetime.timezone.utc).isoformat() if r.complaint_time else None))
         }
         heat_points.append(point_data)
 

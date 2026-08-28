@@ -88,9 +88,18 @@ def create_complaint(complaint_in: ComplaintCreate, db: Session = Depends(get_db
     risk_score = min(98.0, round(base_score, 1))
     risk_level = "HIGH" if risk_score >= 80 else ("MEDIUM" if risk_score >= 60 else "LOW")
 
+    # Determine real-world timestamp at submission
+    if complaint_in.complaint_time is not None:
+        if complaint_in.complaint_time.tzinfo is not None:
+            final_complaint_time = complaint_in.complaint_time.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        else:
+            final_complaint_time = complaint_in.complaint_time
+    else:
+        final_complaint_time = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
     new_complaint = Complaint(
         id=new_id,
-        complaint_time=complaint_in.complaint_time or datetime.datetime.utcnow(),
+        complaint_time=final_complaint_time,
         victim_name=complaint_in.victim_name or "Complainant",
         victim_phone=complaint_in.victim_phone or "+91 98401 22334",
         victim_lat=complaint_in.victim_lat,
@@ -109,11 +118,11 @@ def create_complaint(complaint_in: ComplaintCreate, db: Session = Depends(get_db
     db.commit()
     db.refresh(new_complaint)
 
-    # If High Risk, generate real-time Alert
+    # If High Risk, generate real-time Alert with exact server-side timestamp
     if risk_level == "HIGH":
         new_alert = Alert(
             complaint_id=new_id,
-            timestamp=datetime.datetime.utcnow(),
+            timestamp=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
             title=f"NEW INGEST: High-Risk {complaint_in.fraud_type} (₹{int(complaint_in.amount):,})",
             risk_level="HIGH",
             status="UNREAD",

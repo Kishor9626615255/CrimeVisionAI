@@ -110,6 +110,13 @@ def get_recent_activity(db: Session = Depends(get_db)):
     
     events = []
     for c in recent_complaints:
+        ts = None
+        if c.complaint_time:
+            if c.complaint_time.tzinfo is None:
+                ts = c.complaint_time.replace(tzinfo=datetime.timezone.utc).isoformat()
+            else:
+                ts = c.complaint_time.astimezone(datetime.timezone.utc).isoformat()
+
         events.append({
             "id": c.id,
             "type": "COMPLAINT",
@@ -118,6 +125,6 @@ def get_recent_activity(db: Session = Depends(get_db)):
             "amount": c.amount,
             "risk_level": c.risk_level,
             "status": c.status,
-            "timestamp": c.complaint_time.isoformat() if c.complaint_time else None
+            "timestamp": ts
         })
     return events
