@@ -123,12 +123,26 @@ export default function CaseManagement({ onOpenAddModal, onRunPredictionForCase,
 
   // If initial case ID passed from other pages (e.g. alerts or dashboard), open it
   useEffect(() => {
-    if (initialSelectedCaseId && complaints.length > 0) {
-      const found = complaints.find(c => c.id === initialSelectedCaseId);
-      if (found) {
-        openCaseDetails(found);
+    const checkAndOpenCase = async () => {
+      if (initialSelectedCaseId) {
+        // First try to find in already loaded complaints
+        const found = complaints.find(c => c.id === initialSelectedCaseId);
+        if (found) {
+          openCaseDetails(found);
+        } else {
+          // Fetch case details from api
+          try {
+            const fetchedCase = await api.getComplaint(initialSelectedCaseId);
+            if (fetchedCase) {
+              openCaseDetails(fetchedCase);
+            }
+          } catch (err) {
+            console.error('Failed to fetch initial case details:', err);
+          }
+        }
       }
-    }
+    };
+    checkAndOpenCase();
   }, [initialSelectedCaseId, complaints]);
 
   const getRiskBadge = (level) => {

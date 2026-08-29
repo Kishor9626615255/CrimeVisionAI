@@ -22,7 +22,7 @@ export default function RiskPrediction({ preSelectedCaseId = null, onNavigate })
   const [complaints, setComplaints] = useState([]);
   const [selectedCaseId, setSelectedCaseId] = useState(preSelectedCaseId || '');
   const [currentCase, setCurrentCase] = useState(null);
-  
+
   // Prediction Execution States
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisStep, setAnalysisStep] = useState(0);
@@ -40,18 +40,47 @@ export default function RiskPrediction({ preSelectedCaseId = null, onNavigate })
     'Synthesizing Top-5 predicted withdrawal zones and SOP advisories...'
   ];
 
+  // When the preSelectedCaseId prop changes (e.g. browser back/forward),
+  // update our local selectedCaseId to match.
+  useEffect(() => {
+    if (preSelectedCaseId && preSelectedCaseId !== selectedCaseId) {
+      setSelectedCaseId(preSelectedCaseId);
+    }
+  }, [preSelectedCaseId]);
+
   // Load cases list for dropdown selector
   useEffect(() => {
     const loadCases = async () => {
       try {
         const res = await api.getComplaints({ limit: 40 });
         const list = Array.isArray(res) ? res : (res?.items || []);
+        const targetId = preSelectedCaseId || '';
+
+        // Check if the target case is in the loaded list
+        const foundInList = list.find(c => c.id === targetId);
+
+        if (!foundInList && targetId) {
+          // Case not in first-40: fetch it directly from the API and prepend
+          try {
+            const fetchedCase = await api.getComplaint(targetId);
+            if (fetchedCase) {
+              const mergedList = [fetchedCase, ...list];
+              setComplaints(mergedList);
+              setSelectedCaseId(fetchedCase.id);
+              setCurrentCase(fetchedCase);
+              return;
+            }
+          } catch (fetchErr) {
+            console.error('Failed to fetch specific case for prediction:', fetchErr);
+          }
+        }
+
         setComplaints(list);
-        if (!selectedCaseId && list.length > 0) {
+        if (!targetId && list.length > 0) {
           setSelectedCaseId(list[0].id);
           setCurrentCase(list[0]);
-        } else if (selectedCaseId) {
-          const found = list.find(c => c.id === selectedCaseId);
+        } else if (targetId) {
+          const found = list.find(c => c.id === targetId);
           if (found) setCurrentCase(found);
         }
       } catch (err) {
@@ -61,17 +90,39 @@ export default function RiskPrediction({ preSelectedCaseId = null, onNavigate })
     loadCases();
   }, []);
 
-  // Update current case when selectedCaseId changes
+  // Update current case and trigger analysis when selectedCaseId changes
   useEffect(() => {
-    if (selectedCaseId && complaints.length > 0) {
-      const found = complaints.find(c => c.id === selectedCaseId);
-      if (found) {
-        setCurrentCase(found);
-        // Automatically fetch or run prediction
-        handleRunAnalysis(found.id);
-      }
+    if (!selectedCaseId) return;
+
+    const found = complaints.find(c => c.id === selectedCaseId);
+    if (found) {
+      setCurrentCase(found);
+      // Automatically fetch or run prediction
+      handleRunAnalysis(found.id);
+    } else if (complaints.length === 0) {
+      // Complaints not loaded yet – wait for loadCases to resolve
+      return;
+    } else {
+      // Case not found in list; fetch directly from API, add to list, then run
+      const fetchAndRun = async () => {
+        try {
+          const fetchedCase = await api.getComplaint(selectedCaseId);
+          if (fetchedCase) {
+            setComplaints(prev => {
+              // Avoid duplicates
+              if (prev.find(c => c.id === fetchedCase.id)) return prev;
+              return [fetchedCase, ...prev];
+            });
+            setCurrentCase(fetchedCase);
+            handleRunAnalysis(fetchedCase.id);
+          }
+        } catch (err) {
+          console.error('Could not fetch case for prediction:', err);
+        }
+      };
+      fetchAndRun();
     }
-  }, [selectedCaseId]);
+  }, [selectedCaseId, complaints]);
 
   const handleRunAnalysis = async (caseIdToRun = selectedCaseId) => {
     if (!caseIdToRun) return;
