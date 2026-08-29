@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = 'https://crimevision-ai-final.onrender.com/api';
 
 async function fetchJSON(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
