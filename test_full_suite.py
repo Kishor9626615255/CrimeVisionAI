@@ -2,7 +2,7 @@ import urllib.request
 import json
 import sys
 
-BASE_URL = "http://127.0.0.1:8000/api"
+BASE_URL = "https://crimevision-ai-final.onrender.com/api"
 FRONTEND_URL = "http://localhost:5173"
 
 def request_json(url, method="GET", data=None):
